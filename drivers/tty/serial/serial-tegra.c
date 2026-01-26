@@ -57,7 +57,7 @@
 #define TEGRA_UART_TX_PIO			1
 #define TEGRA_UART_TX_DMA			2
 #define TEGRA_UART_MIN_DMA			16
-#define TEGRA_UART_FIFO_SIZE			32
+#define TEGRA_UART_FIFO_SIZE			36
 
 /*
  * Tx fifo trigger level setting in tegra uart is in
