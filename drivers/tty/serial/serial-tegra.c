@@ -528,17 +528,24 @@ static void tegra_uart_tx_dma_complete(void *args)
 	unsigned long flags;
 	unsigned int count;
 
+	spin_lock_irqsave(&tup->uport.lock, flags);
+	if (tup->tx_in_progress != TEGRA_UART_TX_DMA) {
+		dev_dbg(tup->uport.dev, "TX DMA is not in progress\n");
+		goto done;
+	}
+
 	dmaengine_tx_status(tup->tx_dma_chan, tup->tx_cookie, &state);
 	count = tup->tx_bytes_requested - state.residue;
-	async_tx_ack(tup->tx_dma_desc);
-	spin_lock_irqsave(&tup->uport.lock, flags);
 	uart_xmit_advance(&tup->uport, count);
 	tup->tx_in_progress = 0;
 	if (uart_circ_chars_pending(xmit) < WAKEUP_CHARS)
 		uart_write_wakeup(&tup->uport);
 	tegra_uart_start_next_tx(tup);
+
+done:
 	spin_unlock_irqrestore(&tup->uport.lock, flags);
 }
+
 
 static int tegra_uart_start_tx_dma(struct tegra_uart_port *tup,
 		unsigned long count)
@@ -630,7 +637,6 @@ static void tegra_uart_stop_tx(struct uart_port *u)
 	dmaengine_tx_status(tup->tx_dma_chan, tup->tx_cookie, &state);
 	dmaengine_terminate_all(tup->tx_dma_chan);
 	count = tup->tx_bytes_requested - state.residue;
-	async_tx_ack(tup->tx_dma_desc);
 	uart_xmit_advance(&tup->uport, count);
 	tup->tx_in_progress = 0;
 }
@@ -719,8 +725,6 @@ static void tegra_uart_rx_buffer_push(struct tegra_uart_port *tup,
 {
 	struct tty_port *port = &tup->uport.state->port;
 	unsigned int count;
-
-	async_tx_ack(tup->rx_dma_desc);
 	count = tup->rx_bytes_requested - residue;
 
 	/* If we are here, DMA is stopped */
@@ -759,6 +763,11 @@ static void tegra_uart_rx_dma_complete(void *args)
 
 	/* Disable RX interrupts. */
 	tegra_uart_config_rx_interrupts(tup, false);
+
+	if (tup->rx_dma_active == false) {
+		dev_dbg(tup->uport.dev, "RX DMA is not active\n");
+		goto done;
+	}
 
 	status = dmaengine_tx_status(tup->rx_dma_chan, tup->rx_cookie, &state);
 
