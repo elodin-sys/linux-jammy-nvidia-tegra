@@ -79,6 +79,7 @@
 #define TEGRA_TX_DMA				2
 
 #define TEGRA_UART_FCR_IIR_FIFO_EN		0x40
+#define TEGRA_UART_MAX_RX_CHARS			256
 
 /**
  * struct tegra_uart_chip_data: SOC specific data.
@@ -655,6 +656,8 @@ static void tegra_uart_handle_tx_pio(struct tegra_uart_port *tup)
 static void tegra_uart_handle_rx_pio(struct tegra_uart_port *tup,
 		struct tty_port *port)
 {
+	int max_rx_count = TEGRA_UART_MAX_RX_CHARS;
+
 	do {
 		char flag = TTY_NORMAL;
 		unsigned long lsr = 0;
@@ -678,7 +681,7 @@ static void tegra_uart_handle_rx_pio(struct tegra_uart_port *tup,
 			continue;
 
 		tty_insert_flip_char(port, ch, flag);
-	} while (1);
+	} while (max_rx_count--);
 }
 
 static void tegra_uart_copy_rx_to_tty(struct tegra_uart_port *tup,
